@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NewsEdge - Sentiment Arbitrage</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #060911;
+      --bg-card: rgba(15, 20, 35, 0.7);
+      --bg-card-solid: #0f1423;
+      --border: rgba(255, 255, 255, 0.06);
+      --border-glow: rgba(99, 139, 255, 0.15);
+      --text: #edf0f7;
+      --text-dim: #7a8baa;
+      --text-muted: #4a5568;
+      --green: #00e67a;
+      --green-dim: rgba(0, 230, 122, 0.12);
+      --red: #ff4d6a;
+      --red-dim: rgba(255, 77, 106, 0.12);
+      --blue: #638bff;
+      --blue-dim: rgba(99, 139, 255, 0.12);
+      --cyan: #00d4ff;
+      --cyan-dim: rgba(0, 212, 255, 0.1);
+      --yellow: #ffc233;
+      --yellow-dim: rgba(255, 194, 51, 0.1);
+      --purple: #b066ff;
+      --purple-dim: rgba(176, 102, 255, 0.1);
+      --orange: #ff8a3d;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 500px;
+      background: radial-gradient(ellipse, rgba(99, 139, 255, 0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -100px;
+      right: -100px;
+      width: 600px;
+      height: 400px;
+      background: radial-gradient(ellipse, rgba(0, 230, 122, 0.04) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glass {
+      background: var(--bg-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(99, 139, 255, 0.3);
+    }
+
+    .header-title h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fff, var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-title span {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 500;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 100px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-badge.live {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(0, 230, 122, 0.2);
+    }
+
+    .status-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0, 230, 122, 0.4); }
+      50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(0, 230, 122, 0); }
+    }
+
+    /* ── Layout ── */
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 32px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Stat Cards Row ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stat-card .label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+    }
+
+    .stat-card .value {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -1px;
+    }
+
+    .stat-card .sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-card .sub .up { color: var(--green); }
+    .stat-card .sub .down { color: var(--red); }
+
+    /* ── Main Grid ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title .icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+
+    /* ── P/L Chart ── */
+    .chart-card {
+      padding: 24px;
+    }
+
+    .chart-wrapper {
+      height: 280px;
+      position: relative;
+    }
+
+    /* ── News Feed ── */
+    .news-feed {
+      padding: 20px;
+      max-height: 360px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .news-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-right: 4px;
+    }
+
+    .news-list::-webkit-scrollbar { width: 4px; }
+    .news-list::-webkit-scrollbar-track { background: transparent; }
+    .news-list::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 4px; }
+
+    .news-item {
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+      cursor: default;
+    }
+
+    .news-item:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--border-glow);
+    }
+
+    .news-item .news-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+
+    .news-item .source {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--cyan);
+    }
+
+    .news-item .time {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .news-item .headline {
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+
+    .news-item .news-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sentiment-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .sentiment-tag.bullish {
+      background: var(--green-dim);
+      color: var(--green);
+    }
+
+    .sentiment-tag.bearish {
+      background: var(--red-dim);
+      color: var(--red);
+    }
+
+    .sentiment-tag.neutral {
+      background: var(--yellow-dim);
+      color: var(--yellow);
+    }
+
+    .confidence-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .confidence-bar .fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.5s;
+    }
+
+    .confidence-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      font-weight: 600;
+      min-width: 32px;
+      text-align: right;
+    }
+
+    /* ── Bottom Grid ── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    /* ── Active Positions ── */
+    .positions-card {
+      padding: 20px;
+    }
+
+    .position-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .position-row:last-child { border-bottom: none; }
+
+    .position-info {
+      flex: 1;
+    }
+
+    .position-market {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .position-details {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      gap: 12px;
+    }
+
+    .position-side {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-right: 16px;
+    }
+
+    .position-side.yes {
+      background: var(--green-dim);
+      color: var(--green);
+    }
+
+    .position-side.no {
+      background: var(--red-dim);
+      color: var(--red);
+    }
+
+    .position-pnl {
+      font-size: 14px;
+      font-weight: 700;
+      text-align: right;
+      min-width: 80px;
+    }
+
+    .position-pnl.positive { color: var(--green); }
+    .position-pnl.negative { color: var(--red); }
+
+    /* ── Trade Log ── */
+    .trades-card {
+      padding: 20px;
+    }
+
+    .trade-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .trade-row:last-child { border-bottom: none; }
+
+    .trade-time {
+      color: var(--text-muted);
+      width: 60px;
+      font-weight: 500;
+      font-size: 11px;
+    }
+
+    .trade-action {
+      font-weight: 700;
+      width: 50px;
+      font-size: 11px;
+    }
+
+    .trade-action.buy { color: var(--green); }
+    .trade-action.sell { color: var(--red); }
+
+    .trade-market {
+      flex: 1;
+      font-weight: 500;
+      padding: 0 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .trade-amount {
+      font-weight: 600;
+      min-width: 70px;
+      text-align: right;
+    }
+
+    .trade-result {
+      font-weight: 700;
+      min-width: 65px;
+      text-align: right;
+    }
+
+    .trade-result.positive { color: var(--green); }
+    .trade-result.negative { color: var(--red); }
+
+    /* ── Market Scanner ── */
+    .scanner-section {
+      margin-top: 24px;
+    }
+
+    .scanner-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .market-card {
+      padding: 18px;
+      transition: all 0.2s;
+      cursor: default;
+    }
+
+    .market-card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-1px);
+    }
+
+    .market-card .market-category {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .market-card .market-category.politics { color: var(--purple); }
+    .market-card .market-category.sports { color: var(--orange); }
+    .market-card .market-category.crypto { color: var(--cyan); }
+    .market-card .market-category.finance { color: var(--yellow); }
+    .market-card .market-category.world { color: var(--blue); }
+    .market-card .market-category.tech { color: var(--green); }
+    .market-card .market-category.science { color: var(--cyan); }
+    .market-card .market-category.other { color: var(--text-dim); }
+
+    .market-card .market-name {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.3;
+      margin-bottom: 12px;
+    }
+
+    .market-card .market-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .market-card .market-odds {
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .market-card .market-vol {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: right;
+    }
+
+    .market-card .market-vol span {
+      display: block;
+      font-weight: 600;
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .market-card .news-count {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .market-card .news-count .dot-active {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--yellow);
+      animation: pulse 1.5s infinite;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 1200px) {
+      .stats-row { grid-template-columns: repeat(3, 1fr); }
+      .main-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .scanner-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 16px; }
+      .header { padding: 16px; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .scanner-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">N</div>
+      <div class="header-title">
+        <h1>NewsEdge</h1>
+        <span>Sentiment Arbitrage Engine</span>
+      </div>
+    </div>
+    <div class="status-badge live" id="statusBadge">
+      <div class="dot" id="statusDot"></div>
+      <span id="statusText">CONNECTING</span>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- Stat Cards -->
+    <div class="stats-row">
+      <div class="stat-card glass">
+        <div class="label">Net P/L</div>
+        <div class="value" id="stat-pnl" style="color: var(--text-dim)">$0.00</div>
+        <div class="sub" id="stat-pnl-sub">from initial $500</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="label">Win Rate</div>
+        <div class="value" id="stat-winrate">-</div>
+        <div class="sub" id="stat-winrate-sub">0 wins / 0 losses</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="label">Active Positions</div>
+        <div class="value" id="stat-positions">0</div>
+        <div class="sub" id="stat-positions-sub">$0.00 deployed</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="label">News Scanned</div>
+        <div class="value" id="stat-news">0</div>
+        <div class="sub" id="stat-news-sub">0 signals today</div>
+      </div>
+      <div class="stat-card glass">
+        <div class="label">Balance</div>
+        <div class="value" id="stat-balance">$500.00</div>
+        <div class="sub" id="stat-balance-sub">starting $500</div>
+      </div>
+    </div>
+
+    <!-- Main Grid: Chart + News -->
+    <div class="main-grid">
+      <div class="chart-card glass">
+        <div class="section-title">
+          <div class="icon" style="background: var(--green-dim); color: var(--green);">$</div>
+          Portfolio Performance
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="plChart"></canvas>
+        </div>
+      </div>
+
+      <div class="news-feed glass">
+        <div class="section-title">
+          <div class="icon" style="background: var(--cyan-dim); color: var(--cyan);">!</div>
+          Live News Feed
+        </div>
+        <div class="news-list" id="newsList">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Grid: Positions + Trades -->
+    <div class="bottom-grid">
+      <div class="positions-card glass">
+        <div class="section-title">
+          <div class="icon" style="background: var(--blue-dim); color: var(--blue);">P</div>
+          Active Positions
+        </div>
+        <div id="positionsList">
+          <!-- populated by JS -->
+        </div>
+      </div>
+
+      <div class="trades-card glass">
+        <div class="section-title">
+          <div class="icon" style="background: var(--purple-dim); color: var(--purple);">T</div>
+          Recent Trades
+        </div>
+        <div id="tradesList">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Market Scanner -->
+    <div class="scanner-section">
+      <div class="section-title">
+        <div class="icon" style="background: var(--yellow-dim); color: var(--yellow);">S</div>
+        <span id="scannerTitle">Market Scanner</span>
+      </div>
+      <div class="scanner-grid" id="scannerGrid">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+  </div>
+
+<script>
+// ── State ──
+const newsItems = [];
+const livePositions = [];
+const tradeLog = [];
+const liveMarkets = [];
+let plChart = null;
+let wsConnected = false;
+
+// ── Helpers ──
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return s + 's ago';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + 'm ago';
+  return Math.floor(m / 60) + 'h ago';
+}
+
+function formatVol(v) {
+  if (v >= 1_000_000) return '$' + (v / 1_000_000).toFixed(1) + 'M';
+  if (v >= 1_000) return '$' + (v / 1_000).toFixed(0) + 'K';
+  return '$' + v.toFixed(0);
+}
+
+function formatTime(ts) {
+  return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+// ── Render Functions ──
+function renderNews() {
+  const list = document.getElementById('newsList');
+  if (newsItems.length === 0) {
+    list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px 0;font-size:12px;">Waiting for news...</div>';
+    return;
+  }
+  // Sort: matched articles (with sentiment) first, then by time
+  const sorted = [...newsItems].sort((a, b) => {
+    const aMatch = a.sentiment ? 1 : 0;
+    const bMatch = b.sentiment ? 1 : 0;
+    if (aMatch !== bMatch) return bMatch - aMatch;
+    return (b.pubDate || 0) - (a.pubDate || 0);
+  });
+  list.innerHTML = sorted.slice(0, 25).map(n => {
+    const color = n.sentiment === 'bullish' ? 'var(--green)' : n.sentiment === 'bearish' ? 'var(--red)' : 'var(--yellow)';
+    const sentimentHtml = n.sentiment
+      ? `<span class="sentiment-tag ${esc(n.sentiment)}">${esc(n.sentiment)}</span>
+         <div class="confidence-bar"><div class="fill" style="width:${n.confidence || 0}%;background:${color};"></div></div>
+         <span class="confidence-label">${n.confidence || 0}%</span>`
+      : '<span style="color:var(--text-muted);font-size:10px;">no match</span>';
+    return `
+      <div class="news-item" ${n.sentiment ? 'style="border-color:var(--border-glow);"' : ''}>
+        <div class="news-header">
+          <span class="source">${esc(n.source)}</span>
+          <span class="time">${timeAgo(n.pubDate)}</span>
+        </div>
+        <div class="headline">${esc(n.title)}</div>
+        ${n.market ? `<div style="font-size:10px;color:var(--blue);margin-bottom:4px;">→ ${esc(n.market)}</div>` : ''}
+        <div class="news-meta">${sentimentHtml}</div>
+      </div>`;
+  }).join('');
+}
+
+function renderPositions() {
+  const list = document.getElementById('positionsList');
+  if (livePositions.length === 0) {
+    list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px 0;font-size:12px;">No active positions</div>';
+    return;
+  }
+  list.innerHTML = livePositions.map(p => `
+    <div class="position-row">
+      <span class="position-side ${p.direction.toLowerCase()}">${esc(p.direction)}</span>
+      <div class="position-info">
+        <div class="position-market">${esc(p.marketQuestion)}</div>
+        <div class="position-details">
+          <span>Entry: ${p.entryPrice.toFixed(2)}</span>
+          <span>Size: $${p.amount.toFixed(2)}</span>
+          <span>Conf: ${p.confidence}%</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTrades() {
+  const list = document.getElementById('tradesList');
+  if (tradeLog.length === 0) {
+    list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px 0;font-size:12px;">No trades yet</div>';
+    return;
+  }
+  list.innerHTML = tradeLog.slice(0, 15).map(t => {
+    const hasPnl = t.pnl !== undefined;
+    const isPositive = hasPnl ? t.pnl >= 0 : false;
+    const resultStr = hasPnl ? (isPositive ? '+' : '') + '$' + t.pnl.toFixed(2) : '-';
+    return `
+      <div class="trade-row">
+        <span class="trade-time">${formatTime(t.timestamp)}</span>
+        <span class="trade-action ${t.action === 'BUY' ? 'buy' : 'sell'}">${esc(t.action)}</span>
+        <span class="trade-market">${esc(t.market)}</span>
+        <span class="trade-amount">$${t.amount.toFixed(2)}</span>
+        <span class="trade-result ${hasPnl ? (isPositive ? 'positive' : 'negative') : ''}">${resultStr}</span>
+      </div>`;
+  }).join('');
+}
+
+function renderScanner() {
+  const grid = document.getElementById('scannerGrid');
+  const title = document.getElementById('scannerTitle');
+  if (liveMarkets.length === 0) {
+    grid.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px 0;font-size:12px;grid-column:1/-1;">Scanning markets...</div>';
+    title.textContent = 'Market Scanner';
+    return;
+  }
+  title.textContent = `Market Scanner - Watching ${liveMarkets.length} Markets`;
+  grid.innerHTML = liveMarkets.slice(0, 6).map(m => {
+    const cat = m.category || 'other';
+    return `
+      <div class="market-card glass">
+        <div class="market-category ${esc(cat)}">${esc(cat)}</div>
+        <div class="market-name">${esc(m.question)}</div>
+        <div class="market-stats">
+          <div class="market-odds">${Math.round(m.yesPrice * 100)}%</div>
+          <div class="market-vol">Volume<span>${formatVol(m.volume)}</span></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function updateStats(d) {
+  const pnlEl = document.getElementById('stat-pnl');
+  const pnl = d.netPnl || 0;
+  pnlEl.textContent = (pnl >= 0 ? '+' : '') + '$' + pnl.toFixed(2);
+  pnlEl.style.color = pnl >= 0 ? 'var(--green)' : 'var(--red)';
+  const pnlPct = d.pnlPct || 0;
+  document.getElementById('stat-pnl-sub').innerHTML = `<span class="${pnlPct >= 0 ? 'up' : 'down'}">${pnlPct >= 0 ? '+' : ''}${(pnlPct * 100).toFixed(1)}%</span> from initial $${(d.startingBalance || 500).toFixed(0)}`;
+
+  document.getElementById('stat-winrate').textContent = d.totalTrades > 0 ? d.winRate + '%' : '-';
+  document.getElementById('stat-winrate-sub').textContent = `${d.wins || 0} wins / ${d.losses || 0} losses`;
+
+  document.getElementById('stat-positions').textContent = d.activePositions || 0;
+  document.getElementById('stat-positions-sub').textContent = `$${(d.deployedAmount || 0).toFixed(2)} deployed`;
+
+  document.getElementById('stat-news').textContent = (d.newsScanned || 0).toLocaleString();
+  document.getElementById('stat-news-sub').textContent = `${d.signalsToday || 0} signals today`;
+
+  document.getElementById('stat-balance').textContent = '$' + (d.balance || 0).toFixed(2);
+  document.getElementById('stat-balance-sub').textContent = `starting $${(d.startingBalance || 500).toFixed(0)}`;
+
+  // Update P/L chart
+  if (d.plHistory && d.plHistory.length > 0) {
+    updateChart(d.plHistory);
+  }
+}
+
+// ── P/L Chart ──
+function initChart() {
+  const ctx = document.getElementById('plChart').getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+  gradient.addColorStop(0, 'rgba(0, 230, 122, 0.15)');
+  gradient.addColorStop(1, 'rgba(0, 230, 122, 0.0)');
+
+  plChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'P/L ($)',
+        data: [],
+        borderColor: '#00e67a',
+        borderWidth: 2,
+        backgroundColor: gradient,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        pointHitRadius: 10,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(15, 20, 35, 0.9)',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#7a8baa',
+          bodyColor: '#edf0f7',
+          bodyFont: { weight: '600' },
+          padding: 12,
+          cornerRadius: 10,
+          callbacks: { label: (c) => `P/L: $${c.parsed.y.toFixed(2)}` }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          ticks: { color: '#4a5568', font: { size: 10 }, maxTicksLimit: 12 },
+          border: { display: false }
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          ticks: { color: '#4a5568', font: { size: 10 }, callback: v => '$' + v },
+          border: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function updateChart(plHistory) {
+  if (!plChart || !plHistory.length) return;
+  plChart.data.labels = plHistory.map(p => formatTime(p.timestamp));
+  plChart.data.datasets[0].data = plHistory.map(p => p.pnl);
+  plChart.update('none');
+}
+
+// ── WebSocket ──
+function connectWS() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${protocol}//${location.host}`);
+
+  ws.onopen = () => {
+    wsConnected = true;
+    document.getElementById('statusText').textContent = 'SCANNING';
+    document.getElementById('statusDot').style.background = 'var(--green)';
+  };
+
+  ws.onclose = () => {
+    wsConnected = false;
+    document.getElementById('statusText').textContent = 'DISCONNECTED';
+    document.getElementById('statusDot').style.background = 'var(--red)';
+    document.getElementById('statusDot').style.animation = 'none';
+    setTimeout(connectWS, 3000);
+  };
+
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(event.data);
+      switch (msg.type) {
+        case 'stats_update':
+          updateStats(msg.data);
+          // Sync positions and trades from server state
+          if (msg.data.positions) {
+            livePositions.length = 0;
+            livePositions.push(...msg.data.positions);
+            renderPositions();
+          }
+          if (msg.data.tradeHistory && msg.data.tradeHistory.length > 0) {
+            // Merge server trade history (use as baseline)
+            for (const t of msg.data.tradeHistory) {
+              const exists = tradeLog.find(x => x.timestamp === t.timestamp && x.market === t.marketQuestion);
+              if (!exists) {
+                tradeLog.push({
+                  action: t.outcome === 'EXPIRED' ? 'EXPIRE' : (t.resolvedAt ? 'RESOLVE' : 'BUY'),
+                  direction: t.direction,
+                  market: t.marketQuestion,
+                  amount: t.amount,
+                  pnl: t.pnl,
+                  won: t.won,
+                  timestamp: t.resolvedAt || t.timestamp,
+                });
+              }
+            }
+            tradeLog.sort((a, b) => b.timestamp - a.timestamp);
+            if (tradeLog.length > 30) tradeLog.length = 30;
+            renderTrades();
+          }
+          break;
+
+        case 'news_item': {
+          // Update existing or prepend new
+          const existing = newsItems.findIndex(n => n.title === msg.data.title);
+          if (existing >= 0) {
+            newsItems[existing] = { ...newsItems[existing], ...msg.data };
+          } else {
+            newsItems.unshift(msg.data);
+            if (newsItems.length > 50) newsItems.pop();
+          }
+          renderNews();
+          break;
+        }
+
+        case 'trade_executed':
+          tradeLog.unshift(msg.data);
+          if (tradeLog.length > 30) tradeLog.pop();
+          renderTrades();
+          break;
+
+        case 'position_update':
+          livePositions.length = 0;
+          livePositions.push(...(msg.data.positions || []));
+          renderPositions();
+          break;
+
+        case 'market_update':
+          liveMarkets.length = 0;
+          liveMarkets.push(...(msg.data.markets || []));
+          renderScanner();
+          break;
+      }
+    } catch (e) {
+      console.error('WS parse error:', e);
+    }
+  };
+}
+
+// ── Update time-ago labels periodically ──
+setInterval(() => {
+  if (newsItems.length > 0) renderNews();
+}, 30_000);
+
+// ── Init ──
+initChart();
+renderNews();
+renderPositions();
+renderTrades();
+renderScanner();
+connectWS();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "newsedge",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "News sentiment arbitrage bot for Polymarket",
+  "main": "orchestrator.js",
+  "scripts": {
+    "dashboard": "node dashboard/server.js",
+    "start": "node orchestrator.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "fast-xml-parser": "^4.5.1",
+    "ws": "^8.18.0"
+  }
+}

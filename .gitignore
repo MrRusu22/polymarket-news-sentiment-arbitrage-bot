@@ -1,0 +1,27 @@
+# Secrets
+.env
+
+# State / data
+state/
+
+# Dependencies
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Internal docs
+CLAUDE.md
+roadmap.md
+
+# Cache / logs
+*.log
+tmp/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
